@@ -1,0 +1,6 @@
+{
+  "name": "Mystical Team",
+  "description": "Explore historical mysteries, scientific breakthroughs, and paranormal occurrences.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

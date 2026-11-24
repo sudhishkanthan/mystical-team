@@ -1,0 +1,171 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Strict Admin check: Only the verified owner of sudhishkenth@gmail.com has Admin privileges
+    function isAdmin() {
+      return isSignedIn() &&
+             'email' in request.auth.token &&
+             request.auth.token.email == 'sudhishkenth@gmail.com' &&
+             request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.titleBadge is string && data.titleBadge.size() >= 1 && data.titleBadge.size() <= 100 &&
+             (!('email' in data) || data.email == null || (data.email is string && data.email.size() >= 3 && data.email.size() <= 254)) &&
+             (!('avatarUrl' in data) || data.avatarUrl == null || (data.avatarUrl is string && data.avatarUrl.size() <= 1000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBookmark(data) {
+      return data.articleId is string && data.articleId.size() >= 1 && data.articleId.size() <= 128 &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 300 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 100 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCloudArticle(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 300 &&
+             data.excerpt is string && data.excerpt.size() >= 1 && data.excerpt.size() <= 1000 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 20000 &&
+             data.author is string && data.author.size() >= 1 && data.author.size() <= 100 &&
+             data.authorEmail is string && data.authorEmail.size() <= 254 && data.authorEmail == 'sudhishkenth@gmail.com' &&
+             data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 && data.authorId == request.auth.uid &&
+             data.authorAvatar is string && data.authorAvatar.size() >= 1 && data.authorAvatar.size() <= 1000 &&
+             data.publishDate is string && data.publishDate.size() >= 1 && data.publishDate.size() <= 100 &&
+             data.readTime is string && data.readTime.size() >= 1 && data.readTime.size() <= 50 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 100 &&
+             data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 1000 &&
+             (!('inlineImageUrl' in data) || data.inlineImageUrl == null || (data.inlineImageUrl is string && data.inlineImageUrl.size() <= 1000)) &&
+             (!('inlineImageCaption' in data) || data.inlineImageCaption == null || (data.inlineImageCaption is string && data.inlineImageCaption.size() <= 500)) &&
+             (!('quote' in data) || data.quote == null || (data.quote is string && data.quote.size() <= 1000)) &&
+             (!('quoteAuthor' in data) || data.quoteAuthor == null || (data.quoteAuthor is string && data.quoteAuthor.size() <= 200)) &&
+             data.isFeatured is bool &&
+             data.isRecentDiscovery is bool &&
+             data.isTopic is bool &&
+             data.visibility is string && (data.visibility == 'published' || data.visibility == 'draft') &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- 1. User Profiles Collection ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'titleBadge', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'titleBadge', 'avatarUrl', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'titleBadge', 'avatarUrl', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- 2. User Bookmarks Subcollection ---
+      match /bookmarks/{articleId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(articleId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(articleId) &&
+                         incoming().articleId == articleId &&
+                         incoming().keys().hasAll(['articleId', 'userId', 'title', 'category', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['articleId', 'userId', 'title', 'category', 'createdAt', 'updatedAt']) &&
+                         isValidBookmark(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(articleId) &&
+                         isValidBookmark(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().articleId == existing().articleId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(articleId);
+      }
+    }
+
+    // --- 3. Cloud Articles Collection (Admin Write-Only, Published Read) ---
+    match /articles/{articleId} {
+      allow get: if isSignedIn() && isValidId(articleId) && (existing().visibility == 'published' || isAdmin());
+      allow list: if isSignedIn() && (existing().visibility == 'published' || isAdmin());
+
+      allow create: if isAdmin() &&
+                       isValidId(articleId) &&
+                       incoming().keys().hasAll([
+                         'title', 'excerpt', 'content', 'author', 'authorEmail', 'authorId',
+                         'authorAvatar', 'publishDate', 'readTime', 'category', 'imageUrl',
+                         'isFeatured', 'isRecentDiscovery', 'isTopic', 'visibility',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'title', 'excerpt', 'content', 'author', 'authorEmail', 'authorId',
+                         'authorAvatar', 'publishDate', 'readTime', 'category', 'imageUrl',
+                         'inlineImageUrl', 'inlineImageCaption', 'quote', 'quoteAuthor',
+                         'isFeatured', 'isRecentDiscovery', 'isTopic', 'visibility',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCloudArticle(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(articleId) &&
+                       isValidCloudArticle(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().authorEmail == existing().authorEmail &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'excerpt', 'content', 'author', 'authorAvatar',
+                         'publishDate', 'readTime', 'category', 'imageUrl',
+                         'inlineImageUrl', 'inlineImageCaption', 'quote', 'quoteAuthor',
+                         'isFeatured', 'isRecentDiscovery', 'isTopic', 'visibility',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isAdmin() && isValidId(articleId);
+    }
+  }
+}

@@ -1,0 +1,227 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile stored in Firestore",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Authenticated Google email address"
+        },
+        "titleBadge": {
+          "type": "string",
+          "description": "Explorer or Admin designation badge"
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "Profile avatar URL"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp populated via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp populated via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "titleBadge",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "User's bookmarked paranormal or historical mystery article synced to Firestore",
+      "type": "object",
+      "properties": {
+        "articleId": {
+          "type": "string",
+          "description": "Unique identifier of the bookmarked article"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the bookmark owner"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the bookmarked article"
+        },
+        "category": {
+          "type": "string",
+          "description": "Category of the bookmarked article"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp populated via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp populated via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "articleId",
+        "userId",
+        "title",
+        "category",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudArticle": {
+      "title": "CloudArticle",
+      "description": "Paranormal mystery or historical article managed exclusively by the authorized admin (sudhishkenth@gmail.com)",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Headline title of the article"
+        },
+        "excerpt": {
+          "type": "string",
+          "description": "Short summary excerpt"
+        },
+        "content": {
+          "type": "string",
+          "description": "Full article body content"
+        },
+        "author": {
+          "type": "string",
+          "description": "Author display name"
+        },
+        "authorEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified admin email address (sudhishkenth@gmail.com)"
+        },
+        "authorId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the admin author"
+        },
+        "authorAvatar": {
+          "type": "string",
+          "description": "URL for author avatar"
+        },
+        "publishDate": {
+          "type": "string",
+          "description": "Human-readable publish date string"
+        },
+        "readTime": {
+          "type": "string",
+          "description": "Estimated reading time string"
+        },
+        "category": {
+          "type": "string",
+          "description": "Article category (e.g., Paranormal, History)"
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "Hero cover image URL"
+        },
+        "inlineImageUrl": {
+          "type": "string",
+          "description": "Optional inline evidence image URL"
+        },
+        "inlineImageCaption": {
+          "type": "string",
+          "description": "Optional caption for inline image"
+        },
+        "quote": {
+          "type": "string",
+          "description": "Optional pull quote"
+        },
+        "quoteAuthor": {
+          "type": "string",
+          "description": "Optional pull quote attribution"
+        },
+        "isFeatured": {
+          "type": "boolean",
+          "description": "Whether article is featured on Home hero card"
+        },
+        "isRecentDiscovery": {
+          "type": "boolean",
+          "description": "Whether article is shown in Recent Discoveries"
+        },
+        "isTopic": {
+          "type": "boolean",
+          "description": "Whether article is a Topic card"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "published",
+            "draft"
+          ],
+          "description": "Publication visibility status"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp populated via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp populated via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "title",
+        "excerpt",
+        "content",
+        "author",
+        "authorEmail",
+        "authorId",
+        "authorAvatar",
+        "publishDate",
+        "readTime",
+        "category",
+        "imageUrl",
+        "isFeatured",
+        "isRecentDiscovery",
+        "isTopic",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Stores per-user profile metadata isolated to the authenticated owner"
+    },
+    "/users/{userId}/bookmarks/{articleId}": {
+      "schema": {
+        "$ref": "#/entities/Bookmark"
+      },
+      "description": "Stores per-user bookmarked articles isolated to the authenticated owner"
+    },
+    "/articles/{articleId}": {
+      "schema": {
+        "$ref": "#/entities/CloudArticle"
+      },
+      "description": "Stores articles readable by authenticated users when published and writable exclusively by the authorized admin (sudhishkenth@gmail.com)"
+    }
+  }
+}
